@@ -2,6 +2,8 @@
 
 Compiled 2026-12-05 from four sources (listed at the end). The per-run data behind section 1 is in [`app_runs.json`](app_runs.json).
 
+Charts are in [`images/`](images/), drawn by `backend/benchmarks/results_charts.py` from the same figures.
+
 **How to read the scores.** Each forecast trains 16 models: 15 forecasting models plus an ensemble that averages the top 3. They are ranked by **MASE** on a common backtest, in which each model forecasts recent windows it was not trained on (2 windows of 30 days for daily data; 12 to 13 weeks for weekly data). MASE below 1.0 means the model beat a simple "same as last season" forecast. Lower is better.
 
 ## 1. Real datasets run through the app
@@ -19,6 +21,10 @@ Compiled 2026-12-05 from four sources (listed at the end). The per-run data behi
 | Retail sample file | Units sold, price and promo as drivers | 240 days | SARIMAX | 0.549 | Yes | Random Forest (1.35) |
 | Retail sample file | One product (Detergent 2kg) | 731 days | Ensemble | 0.774 | Yes | XGBoost (1.45) |
 | Retail sample file | Daily quantity, 2023 (two runs) | 366 days | ARIMA / Exp. smoothing | 0.542 / 0.559 | Yes | Seasonal naive (0.93 / 0.87) |
+
+![Selected model's MASE for each dataset run](images/fig1_app_selected_model_mase.png)
+
+![MASE of every model on eight of the runs](images/fig2_app_all_models_heatmap.png)
 
 **Findings**
 
@@ -38,6 +44,8 @@ Compiled 2026-12-05 from four sources (listed at the end). The per-run data behi
 | Old rule: lowest internal cross-validation RMSE, same models | 0.862 |
 | Seasonal naive baseline | 1.169 |
 
+![Model-selection study: geo-mean MASE by selection method](images/fig3_selection_study.png)
+
 - The current method is about 11% more accurate than the old rule and about 35% better than the baseline.
 - A 731-row daily series now runs end to end in about 20 s, down from about 100 s, because models run in separate processes.
 
@@ -47,9 +55,15 @@ Compiled 2026-12-05 from four sources (listed at the end). The per-run data behi
 
 - The old six-term weighted score for choosing a model **lost** to simply picking the model with the lowest cross-validated error. It lost on 50 of 61 decided series at level 9 (p<sub>Holm</sub> = 2.1×10⁻⁷) and 117 of 169 at level 10 (p<sub>Holm</sub> = 3.6×10⁻⁶). At level 12 (item-store) the direction was the same but only marginal (p<sub>Holm</sub> = 0.079).
 - **Why:** the speed term, nominally 10% of the weight, accounted for 63–88% of the score's discriminating power. RMSE, nominally 40%, accounted for 3.5–7.1%. The composite never selected SARIMA or SARIMAX at level 9, although RMSE-based selection picked them in 57 of 70 series.
+![M5 study: median MASE by selection policy at levels 9, 10 and 12](images/fig4_m5_policies_by_level.png)
+
+![M5 study: nominal weight vs measured influence of each score term](images/fig6_m5_score_term_influence.png)
+
 - Fixing the normalisation made the weights behave as intended but did not improve accuracy (level 9: 1.324 → 1.311 MASE, p = 0.21).
 - **Better rule:** the most accurate model that trains within about 1.5–2 seconds. Under nested cross-validation it beat single-metric ranking by about 0.040 MASE at levels 10 and 12, winning in all 5 folds.
 - At matched cost (level 12, means): the 2-second budget reached 0.698 MASE using 0.93 s, against the composite's 0.769 using 4.00 s (**9% more accurate, 77% cheaper**) and unconstrained selection's 0.735 using 10.84 s.
+![M5 level 12: accuracy vs training cost of budget-constrained selection, and the old composite score](images/fig5_m5_cost_vs_accuracy.png)
+
 - Choosing a configuration on the same series it is scored on overstated accuracy by 0.119–0.204 MASE, 3 to 5 times larger than any real effect measured.
 - Deep-learning models trained on every series but were almost never the most accurate.
 - These findings led to the current design (section 2): a common backtest, ranking on accuracy only, and an ensemble of the top three.
