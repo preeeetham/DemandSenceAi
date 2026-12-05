@@ -78,6 +78,18 @@ export function fmtSignedPct(v, digits = 1) {
 /** Backend sends "daily", "weekly (estimated)", "unknown"… */
 export const freqLabel = (f) => (!f || f === "unknown" ? "—" : String(f).charAt(0).toUpperCase() + String(f).slice(1));
 
+/** The forecast's data_preparation.inferred_frequency is a pandas alias ("D", "W-SUN", "MS", "QS-OCT"…). */
+export function pandasFreqLabel(f) {
+  if (!f || f === "unknown") return "—";
+  const base = String(f).split("-")[0].replace(/^\d+/, "");
+  const names = {
+    min: "Minute", T: "Minute", h: "Hourly", H: "Hourly", D: "Daily", B: "Business days", W: "Weekly",
+    MS: "Monthly", ME: "Monthly", M: "Monthly", QS: "Quarterly", QE: "Quarterly", Q: "Quarterly",
+    YS: "Yearly", YE: "Yearly", Y: "Yearly", AS: "Yearly", A: "Yearly",
+  };
+  return names[base] || String(f);
+}
+
 // Holiday calendars offered in the UI (codes from the `holidays` package).
 export const COUNTRY_NAMES = {
   US: "United States", GB: "United Kingdom", IN: "India", CA: "Canada", AU: "Australia",

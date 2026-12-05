@@ -32,6 +32,23 @@ def _json_safe(obj):
         return None
     return obj
 
+# Keys of preprocess()'s report that are sent to the client. An allow-list,
+# not a deny-list: the report also carries exog_df (a DataFrame) and other
+# backend-only entries that must never reach the JSON response.
+_PREP_REPORT_KEYS = ("warnings", "steps", "inferred_frequency", "metric_kind", "date_range", "original_rows", "final_rows")
+
+
+def _data_preparation(report: dict) -> dict:
+    """The client-facing summary of how preprocess() prepared the series:
+    every warning (typo dates excluded, spikes replaced, empty periods
+    counted as 0, records totalled per period…) plus the frequency, metric
+    kind and date range the models were trained on."""
+    prep = {k: report.get(k) for k in _PREP_REPORT_KEYS}
+    prep["warnings"] = [str(w) for w in (prep["warnings"] or [])]
+    prep["steps"] = [str(s) for s in (prep["steps"] or [])]
+    return prep
+
+
 router = APIRouter(prefix="/forecast", tags=["forecast"])
 
 # Storage folders
@@ -103,6 +120,8 @@ def _forecast_single_target(
         )
         logger.info(f"[FORECAST] Preprocessed series: shape={ts.shape}, index type={type(ts.index)}")
         logger.info(f"[FORECAST] Preprocess report steps: {preprocess_report.get('steps')}")
+        if preprocess_report.get("warnings"):
+            logger.info(f"[FORECAST] Preprocess warnings: {preprocess_report['warnings']}")
     except Exception as e:
         logger.error(f"[FORECAST] Preprocessing failed: {e}")
         raise HTTPException(status_code=400, detail=f"Preprocessing failed: {e}")
@@ -220,6 +239,7 @@ def _forecast_single_target(
             "values": [float(v) for v in series.values[-365:]],
         },
         "exog_features_used": list(exog_df.columns) if exog_df is not None and not exog_df.empty else [],
+        "data_preparation": _data_preparation(preprocess_report),
     })
 
 
@@ -238,6 +258,13 @@ def run_forecast(request: ForecastRequest) -> dict:
             "best_model": {...},    # Winner with lowest RMSE
             "forecast_dates": [...], # List of future ISO dates matching forecast length
             "leaderboard": [...],   # Compact leaderboard (rank, model_name, rmse, status, time)
+            "data_preparation": {   # How preprocess() prepared the series
+                "warnings": [...],  # Every fault it handled, in plain language
+                "steps": [...],
+                "inferred_frequency": "D", "metric_kind": "flow",
+                "date_range": {"start": ..., "end": ..., "span_days": ...},
+                "original_rows": ..., "final_rows": ...,
+            },
         }
 
     Multi-target response:

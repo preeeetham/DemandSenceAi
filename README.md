@@ -240,9 +240,22 @@ Response (abridged):
     "row_count": 731, "original_row_count": 731, "training_window_truncated": false
   },
   "exog_features_used": ["Price", "Promo"],
+  "data_preparation": {
+    "warnings": [
+      "1 row(s) dated 2032-03-15 were excluded: they lie far outside the rest of the data (2024-01-01 – 2025-12-31), separated by a long gap; they look like test entries or typos."
+    ],
+    "steps": ["[1] Date column 'Date' parsed successfully.", "…"],
+    "inferred_frequency": "D",
+    "metric_kind": "flow",
+    "date_range": {"start": "2024-01-01", "end": "2025-12-31", "span_days": 730},
+    "original_rows": 732,
+    "final_rows": 731
+  },
   "group": null
 }
 ```
+
+`data_preparation` reports how the history was prepared before training. `warnings` lists every fault that was handled (typo dates excluded, spikes replaced, periods with no records counted as 0, records totalled per period, readings averaged), in plain language. It is empty when the file needed no corrections. `inferred_frequency` is a pandas offset alias (`D`, `W-SUN`, `MS`…). `metric_kind` is `flow` (amounts, totalled per period) or `level` (readings such as price or stock on hand, averaged). In a `target_cols` response, each entry under `targets` carries its own `data_preparation`. The app shows the warnings under **Data checks** on the Review step and in the dashboard's **Needs attention** panel.
 
 `all_models[].internal_cv` holds each model's own cross-validation metrics. They are **not** comparable across models and are not used for ranking.
 

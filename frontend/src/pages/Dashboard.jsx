@@ -6,7 +6,7 @@ import { Banner, Button, Chip, EmptyState, Facts, Kpi, Panel, PanelBody, PanelHe
 import { navigate } from "@/lib/router";
 import { useAppState } from "@/state/AppState";
 import { attentionItems, forecastSummary } from "@/lib/insights";
-import { MODEL_CATEGORY, MODEL_COUNT, countryLabel, fmtCompact, fmtShare, fmtDate, fmtNumber, fmtSeconds, fmtSignedPct, freqLabel, isNum, modelLabel } from "@/lib/format";
+import { MODEL_CATEGORY, MODEL_COUNT, countryLabel, fmtCompact, fmtShare, fmtDate, fmtNumber, fmtSeconds, fmtSignedPct, freqLabel, isNum, modelLabel, pandasFreqLabel } from "@/lib/format";
 import { TrendChip } from "./Products";
 
 const RANGES = [
@@ -134,6 +134,8 @@ export default function DashboardPage() {
   const duration = runMeta.finishedAt && runMeta.startedAt ? (runMeta.finishedAt - runMeta.startedAt) / 1000 : null;
   const topModels = s.ok.slice(0, 5);
   const topGroups = (products.data?.groups || []).slice(0, 5);
+  const prep = result.data_preparation;
+  const prepWarnings = prep?.warnings || [];
 
   return (
     <>
@@ -142,7 +144,7 @@ export default function DashboardPage() {
         description={`Forecast of ${runMeta.targetCol} from ${runMeta.fileName}`}
         meta={[
           ["Target", runMeta.targetCol],
-          ["Frequency", freqLabel(runMeta.frequency)],
+          ["Frequency", prep?.inferred_frequency ? pandasFreqLabel(prep.inferred_frequency) : freqLabel(runMeta.frequency)],
           ["Horizon", `${s.n} periods`],
           ["Forecast period", `${fmtDate(result.forecast_dates[0])} – ${fmtDate(result.forecast_dates.at(-1))}`],
           ["Last run", runMeta.finishedAt ? new Date(runMeta.finishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"],
@@ -303,6 +305,15 @@ export default function DashboardPage() {
                   ["Dataset", runMeta.fileName],
                   ["Rows", fmtNumber(runMeta.rows)],
                   ["Date column", runMeta.dateCol],
+                  prep?.date_range && ["History used", `${fmtDate(prep.date_range.start)} – ${fmtDate(prep.date_range.end)}`],
+                  prep && [
+                    "Data checks",
+                    prepWarnings.length ? (
+                      <span className="text-warn">{`${prepWarnings.length} correction${prepWarnings.length > 1 ? "s" : ""} made`}</span>
+                    ) : (
+                      <span className="text-ok">No issues</span>
+                    ),
+                  ],
                   runMeta.groupCol && ["Grouped by", runMeta.groupCol],
                   runMeta.country && ["Holiday calendar", countryLabel(runMeta.country)],
                   info.evaluation === "holdout_backtest" && [
