@@ -1,9 +1,9 @@
 {
   "environment": {
-    "run_at_utc": "2026-12-05T16:20:37Z",
-    "git_commit": "632dd15",
+    "run_at_utc": "2026-12-05T16:21:15Z",
+    "git_commit": "5dc0e8c",
     "git_branch": "feature/forecast-data-preparation",
-    "uncommitted_changes": true,
+    "uncommitted_changes": false,
     "python": "3.14.5",
     "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
     "packages": {
@@ -23,13 +23,13 @@
       "failed": 0,
       "errors": 0,
       "skipped": 0,
-      "time_sec": 1.15
+      "time_sec": 1.1
     },
     "tests": [
       {
         "test": "test_single_target_returns_typo_date_warning",
         "outcome": "passed",
-        "time_sec": 0.03,
+        "time_sec": 0.024,
         "description": "A typo date far outside the data is excluded and reported to the client.",
         "input": "241 rows: 120 days (2023-01-01 to 2023-04-30) of sales for two stores, plus one row dated 2032-03-15 (a typo for 2023). Single target `sales`, horizon 7.",
         "expected": "HTTP 200; data_preparation.warnings names 2032-03-15 as excluded; date_range is 2023-01-01 to 2023-04-30; inferred_frequency D; metric_kind flow; steps present; the block serialises as strict JSON (no NaN/inf).",
@@ -73,7 +73,7 @@
       {
         "test": "test_multi_target_and_group_return_data_preparation",
         "outcome": "passed",
-        "time_sec": 0.043,
+        "time_sec": 0.037,
         "description": "Multi-target and group forecasts carry the same warning.",
         "input": "the same 241-row file. (a) target_cols [sales, returns]; (b) target_col sales filtered to group store = A, the store with the typo row.",
         "expected": "HTTP 200 for both; each target under `targets` has its own data_preparation with the 2032-03-15 exclusion warning; the group forecast's data_preparation has it too, with the same date range, frequency and kind.",
@@ -181,7 +181,7 @@
       {
         "test": "test_feature_cols_do_not_leak_dataframes",
         "outcome": "passed",
-        "time_sec": 0.021,
+        "time_sec": 0.016,
         "description": "External drivers do not leak backend-only objects into the response.",
         "input": "the same 241-row file, target sales, with feature_cols [returns], so preprocess() builds exog_df (a DataFrame) and exog_meta.",
         "expected": "HTTP 200; data_preparation holds exactly the allow-listed keys (warnings, steps, inferred_frequency, metric_kind, date_range, original_rows, final_rows) and no exog_df or exog_meta.",
@@ -234,6 +234,6 @@
     "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "time_sec": 3.18
+    "time_sec": 3.11
   }
 }

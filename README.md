@@ -319,6 +319,7 @@ python -m pytest -m slow           # trains real models (2 tests)
 | `benchmarks/data_health/fault_impact.py` | End-to-end forecast accuracy per fault, as handled vs correctly handled (~5 min) |
 | `benchmarks/data_health/seasonal_blind_spot.py` | Per-model December forecasts: why recent-window backtests miss seasonal events |
 | `benchmarks/selection_benchmark.py` | The model-selection study behind the paper |
+| `benchmarks/data_preparation_results.py` | Runs the `/forecast` data-preparation tests and saves each test's description, input, expected and actual output to `research/results/data_preparation/` |
 
 Frontend: `npm run build` in `frontend/`.
 
