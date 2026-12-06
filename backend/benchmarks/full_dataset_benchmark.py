@@ -33,6 +33,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import multiprocessing as mp
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -42,12 +44,50 @@ import numpy as np
 import pandas as pd
 
 BACKEND = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(BACKEND))
+# The app version under test. Default: this checkout. Set DEMANDSENSE_CODE_ROOT
+# to another version's backend/ folder (e.g. a worktree of the v0.1 commit) to
+# run that version's preprocess / run_all_models / select_best instead. The
+# scoring below is defined in this file so every version is scored the same way.
+CODE_ROOT = Path(os.environ.get("DEMANDSENSE_CODE_ROOT", BACKEND)).resolve()
+sys.path.insert(0, str(CODE_ROOT))
 
-from benchmarks.selection_benchmark import mase, rmse, seasonal_naive_mae  # noqa: E402
+from models.sarima_model import _infer_seasonal_period  # noqa: E402  (identical in v0.1 and v0.2)
 from services.best_model import select_best  # noqa: E402
-from services.model_runner import _season_for_mase, run_all_models  # noqa: E402
+from services.model_runner import run_all_models  # noqa: E402
 from services.preprocessor import preprocess  # noqa: E402
+
+
+# ── Scoring (copied from benchmarks/selection_benchmark.py and v0.2's
+#    model_runner._season_for_mase, so it does not depend on the version under test)
+
+def seasonal_naive_mae(train: np.ndarray, season: int) -> float:
+    if len(train) > season:
+        diffs = np.abs(train[season:] - train[:-season])
+    elif len(train) > 1:
+        diffs = np.abs(np.diff(train))
+    else:
+        return 1e-6
+    denom = float(np.mean(diffs)) if diffs.size else 0.0
+    return denom if denom > 1e-9 else 1e-6
+
+
+def mase(actual: np.ndarray, predicted: np.ndarray, denom: float) -> float:
+    if len(actual) == 0 or len(predicted) == 0:
+        return float("inf")
+    n = min(len(actual), len(predicted))
+    return float(np.mean(np.abs(actual[:n] - predicted[:n])) / denom)
+
+
+def rmse(actual: np.ndarray, predicted: np.ndarray) -> float:
+    if len(actual) == 0 or len(predicted) == 0:
+        return float("inf")
+    n = min(len(actual), len(predicted))
+    return float(np.sqrt(np.mean((actual[:n] - predicted[:n]) ** 2)))
+
+
+def _season_for_mase(series: pd.Series) -> int:
+    m = _infer_seasonal_period(series)
+    return m if 1 < m < len(series) // 2 else 1
 
 OUT_DIR = BACKEND.parent / "research" / "results" / "full_datasets"
 HORIZON = {"daily": 30, "weekly": 13}
@@ -111,9 +151,12 @@ DATE_COL = {"DMart": "Date", "Walmart": "Date", "Avocado": "Date",
             "Rossmann": "Date", "Favorita": "date", "StoreItem": "date"}
 
 
-def _run(job: Job, df: pd.DataFrame) -> dict:
+def _subset(job: Job, df: pd.DataFrame) -> pd.DataFrame:
+    return df if job.group_col is None else df[df[job.group_col].astype(str) == str(job.group_value)]
+
+
+def _run(job: Job, sub: pd.DataFrame) -> dict:
     t0 = time.time()
-    sub = df if job.group_col is None else df[df[job.group_col].astype(str) == str(job.group_value)]
     series, report = preprocess(sub, date_col=DATE_COL[job.dataset], target_col=job.target)
     freq = report.get("inferred_frequency", "")
     tier = "weekly" if str(freq).startswith("W") else "daily"
@@ -138,6 +181,7 @@ def _run(job: Job, df: pd.DataFrame) -> dict:
         per_model.append({
             "model": r["model_name"], "status": "success",
             "backtest_mase": r.get("mase"),
+            "internal_rmse": r.get("rmse"),  # what v0.1 ranks on (each model's own validation)
             "heldout_mase": mase(actual, fc, denom),
             "heldout_rmse": rmse(actual, fc),
             "train_time_sec": r.get("train_time_sec"),
@@ -147,6 +191,12 @@ def _run(job: Job, df: pd.DataFrame) -> dict:
     chosen = by_name.get(best.get("best_model_name"))
     oracle = min(ok, key=lambda p: p["heldout_mase"]) if ok else None
     snaive = by_name.get("SeasonalNaive")
+    if snaive is None:
+        # Versions without a SeasonalNaive model (v0.1): score the same baseline
+        # directly — repeat the last season of the training data.
+        tr = train.to_numpy(dtype=float)
+        base = np.resize(tr[-m:], h) if m > 1 else np.repeat(tr[-1], h)
+        snaive = {"heldout_mase": mase(actual, base, denom)}
     return {
         "key": job.key, "dataset": job.dataset, "target": job.target,
         "group_col": job.group_col, "group_value": job.group_value,
@@ -158,15 +208,47 @@ def _run(job: Job, df: pd.DataFrame) -> dict:
         "models_ok": len(ok), "models_total": len(per_model),
         "selected_model": best.get("best_model_name"),
         "selected_backtest_mase": chosen.get("backtest_mase") if chosen else None,
+        "selected_internal_rmse": chosen.get("internal_rmse") if chosen else None,
         "selected_heldout_mase": chosen.get("heldout_mase") if chosen else None,
         "seasonal_naive_heldout_mase": snaive.get("heldout_mase") if snaive else None,
         "oracle_model": oracle["model"] if oracle else None,
         "oracle_heldout_mase": oracle["heldout_mase"] if oracle else None,
         "models": per_model,
-        "run_info": {k: info.get(k) for k in ("evaluation", "backtest_origins", "backtest_horizon",
-                                              "row_count", "original_row_count", "training_window_truncated")},
+        "run_info": {k: info.get(k) for k in ("evaluation", "backtest_origins", "backtest_horizon", "row_count",
+                                              "original_row_count", "training_window_truncated",
+                                              "dl_skipped", "frequency_tier")},
         "seconds": round(time.time() - t0, 1),
     }
+
+
+def _child(conn, job: Job, sub: pd.DataFrame) -> None:
+    """Run one series in its own process and hard-exit afterwards. v0.1 runs
+    models in threads and abandons (but cannot kill) any that time out; a fresh
+    process per series stops those threads slowing down the next series."""
+    try:
+        rec = _run(job, sub)
+    except Exception as e:  # noqa: BLE001
+        rec = {"error": str(e)}
+    conn.send(_clean(rec))
+    conn.close()
+    os._exit(0)
+
+
+def _run_isolated(job: Job, sub: pd.DataFrame, timeout: float) -> dict:
+    ctx = mp.get_context("spawn")
+    parent, child = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_child, args=(child, job, sub))
+    proc.start()
+    child.close()
+    if parent.poll(timeout):
+        rec = parent.recv()
+    else:
+        rec = {"error": f"series did not finish within {timeout:.0f}s"}
+    proc.kill()
+    proc.join()
+    if "error" in rec:
+        raise RuntimeError(rec["error"])
+    return rec
 
 
 def _clean(o):
@@ -192,6 +274,12 @@ def main() -> int:
     ap.add_argument("--shard", default="0/1",
                     help="i/n: run only every n-th series starting at i (0-based), to split one run "
                          "across machines. The series list is the same on every machine.")
+    ap.add_argument("--label", default="v0.2", help="Version label stored in every record")
+    ap.add_argument("--isolate", action="store_true",
+                    help="Run each series in a fresh process (needed for v0.1's thread-based runner)")
+    ap.add_argument("--series-timeout", type=float, default=1200)
+    ap.add_argument("--dmart-daily", type=Path,
+                    help="DMart already totalled per day and category (Date as YYYY-MM-DD); gives the same series")
     ap.add_argument("--out", type=Path, default=OUT_DIR / "series_results.jsonl")
     args = ap.parse_args()
     logging.basicConfig(level=logging.WARNING)
@@ -201,7 +289,10 @@ def main() -> int:
         if path:
             frames[name] = pd.read_csv(path)
             print(f"Loaded {name}: {len(frames[name]):,} rows from {path}", flush=True)
-    if "DMart" in frames:
+    if args.dmart_daily:
+        frames["DMart"] = pd.read_csv(args.dmart_daily)
+        print(f"Loaded DMart (daily totals): {len(frames['DMart']):,} rows", flush=True)
+    elif "DMart" in frames:
         # DMart is a POS export with minute timestamps ("31-12-2023 15:41").
         # The committed preprocess() would model it minute by minute and the
         # models would see only the last 2,000 minutes (~33 hours). Total it
@@ -239,9 +330,11 @@ def main() -> int:
 
     for i, job in enumerate(jobs, 1):
         try:
-            rec = _run(job, frames[job.dataset])
+            sub = _subset(job, frames[job.dataset])
+            rec = _run_isolated(job, sub, args.series_timeout) if args.isolate else _run(job, sub)
+            rec["version"] = args.label
         except Exception as e:  # keep going; record the failure
-            rec = {"key": job.key, "dataset": job.dataset, "target": job.target,
+            rec = {"key": job.key, "dataset": job.dataset, "target": job.target, "version": args.label,
                    "group_col": job.group_col, "group_value": job.group_value, "error": str(e)}
         with args.out.open("a") as f:
             f.write(json.dumps(_clean(rec)) + "\n")
