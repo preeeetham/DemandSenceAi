@@ -320,6 +320,8 @@ python -m pytest -m slow           # trains real models (2 tests)
 | `benchmarks/data_health/seasonal_blind_spot.py` | Per-model December forecasts: why recent-window backtests miss seasonal events |
 | `benchmarks/selection_benchmark.py` | The model-selection study behind the paper |
 | `benchmarks/data_preparation_results.py` | Runs the `/forecast` data-preparation tests and saves each test's description, input, expected and actual output to `research/results/data_preparation/` |
+| `benchmarks/full_dataset_benchmark.py` | Runs the full pipeline on every series of DMart, Walmart and Avocado and on three Kaggle retail datasets (Rossmann, Favorita, Store Item), scoring each forecast on held-out data. `--shard i/n` splits a run across machines; `.github/workflows/kaggle-benchmark.yml` runs the Kaggle part on 20 GitHub Actions machines |
+| `benchmarks/full_dataset_report.py` | Turns those results into `research/results/full_datasets/results.md`, `summary.json` and charts |
 
 Frontend: `npm run build` in `frontend/`.
 
