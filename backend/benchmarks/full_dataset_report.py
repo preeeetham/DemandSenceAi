@@ -141,10 +141,10 @@ def chart_distribution(groups):
     ax.legend([plt.Line2D([], [], color=INK, lw=2), plt.Line2D([], [], color=INK_2, lw=1.4, ls=(0, (2, 2))),
                plt.Line2D([], [], color=AGG, marker="o", lw=0), plt.Line2D([], [], color=ITEM, marker="o", lw=0)],
               ["Median, selected model", "Median, seasonal naive", "Total / store / region / category", "Single item or family in a store"],
-              loc="upper center", bbox_to_anchor=(0.5, -0.09 - 0.25 / len(names)), ncol=2, frameon=False, fontsize=8.5)
+              loc="upper center", bbox_to_anchor=(0.5, -0.06 - 0.25 / len(names)), ncol=2, frameon=False, fontsize=8.5)
     ax.set_title("Every series, scored on held-out data the models never saw", pad=10)
     _note(fig, "Each dot is one series. Test window: last 30 days (daily) or 13 weeks (weekly).")
-    fig.subplots_adjust(bottom=0.2 + 0.3 / len(names), right=0.78)
+    fig.subplots_adjust(bottom=0.13 + 0.3 / len(names), right=0.78)
     _save(fig, "fig1_heldout_mase_by_dataset.png")
 
 
@@ -181,12 +181,12 @@ def chart_models(model_stats):
     for i, (m, s) in enumerate(items):
         ax.barh(i, s["median"], height=0.6, color=BLUE if m == "Ensemble" else "#84b9f3", zorder=2)
         ax.text(s["median"] + 0.02, i, f"{s['median']:.2f}   best on {s['oracle']} · chosen {s['selected']}",
-                va="center", fontsize=8, color=INK)
+                va="center", fontsize=8, color=INK, zorder=3,
+                bbox=dict(facecolor="white", edgecolor="none", pad=1.2))
     ax.set_yticks(range(len(items)), [label(m) for m, _ in items])
     ax.invert_yaxis()
     ax.set_xlim(0, max(s["median"] for _, s in items) * 1.55)
-    ax.axvline(1, color=INK_2, lw=1, ls=(0, (4, 3)), zorder=1)
-    ax.set_xlabel("Median held-out MASE across all series (lower is better)")
+    ax.set_xlabel("Median held-out MASE across all series (lower is better; below 1 beats the in-sample seasonal-naive error)")
     ax.grid(axis="x", color=GRID, lw=0.8, zorder=0)
     ax.tick_params(axis="y", length=0)
     ax.set_title("Model leaderboard across every series", pad=10)
@@ -340,6 +340,13 @@ def main():
         "differently; the paper's M5 study uses many more series for statistical tests.",
         "- Walmart's 45 stores and Avocado's 54 regions overlap in what they measure (Avocado regions include states, "
         "multi-state regions and TotalUS), so series are not independent.",
+        "- **Where it ran.** DMart, Walmart and Avocado ran on a 12-core Mac. The Kaggle series ran on GitHub Actions "
+        "(`.github/workflows/kaggle-benchmark.yml`): 20 Linux machines with 4 cores each, every machine running the same "
+        "code on the full files and taking every 20th series (`--shard i/20`). Times per series are therefore not "
+        "comparable between the two groups.",
+        "- **Store Item totals.** Their MASE is above 1 even though they beat the seasonal-naive model by a wide margin "
+        "(median 1.59 vs 7.13). MASE divides by the in-sample *weekly* naive error, which is small for these very smooth "
+        "series, while the 30-day test window also carries the yearly swing that a weekly naive forecast cannot follow.",
         "- The Kaggle random series are a sample (seed 42): 200 of 1,115 Rossmann stores, 200 of 1,782 Favorita "
         "store × family series and 200 of 500 Store Item store × item series.",
         "- Store Item Demand is widely believed to be synthetic (very regular trend and weekly pattern), so it tests "
