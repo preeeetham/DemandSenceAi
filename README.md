@@ -322,6 +322,7 @@ python -m pytest -m slow           # trains real models (2 tests)
 | `benchmarks/data_preparation_results.py` | Runs the `/forecast` data-preparation tests and saves each test's description, input, expected and actual output to `research/results/data_preparation/` |
 | `benchmarks/full_dataset_benchmark.py` | Runs the full pipeline on every series of DMart, Walmart and Avocado and on three Kaggle retail datasets (Rossmann, Favorita, Store Item), scoring each forecast on held-out data. `--shard i/n` splits a run across machines; `.github/workflows/kaggle-benchmark.yml` runs the Kaggle part on 20 GitHub Actions machines |
 | `benchmarks/full_dataset_report.py` | Turns those results into `research/results/full_datasets/results.md`, `summary.json` and charts |
+| `benchmarks/version_comparison_report.py` | Compares v0.1 (commit `5675f1c`, run with `.github/workflows/benchmark-v01.yml`) with v0.2 on the same 780 series; writes `research/results/version_comparison/` |
 
 Frontend: `npm run build` in `frontend/`.
 
