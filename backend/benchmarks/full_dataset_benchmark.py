@@ -1,5 +1,7 @@
 """Run DemandSense's full forecasting pipeline on every series of the DMart,
 Walmart and Avocado datasets — all rows, every store / region / category —
+and on three large Kaggle retail datasets (Rossmann, Favorita store sales,
+Store Item demand: total, store totals and 200 random series each) —
 and score each forecast on held-out data the models never saw.
 
 For each series:
@@ -21,7 +23,10 @@ Run from backend/ with the virtualenv (takes about an hour):
     ./venv/bin/python benchmarks/full_dataset_benchmark.py \\
         --dmart ../DMart_sample_data.csv \\
         --walmart uploads/<id>_Walmart_Sales.csv \\
-        --avocado uploads/<id>_avocado.csv
+        --avocado uploads/<id>_avocado.csv \\
+        --rossmann <kaggle>/rossmann-store-sales/train.csv \\
+        --favorita <kaggle>/store-sales-time-series-forecasting/train.csv \\
+        --storeitem <kaggle>/demand-forecasting-kernels-only/train.csv
 """
 from __future__ import annotations
 
@@ -77,15 +82,38 @@ def _jobs(frames: dict[str, pd.DataFrame]) -> list[Job]:
         regions = sorted(frames["Avocado"]["region"].dropna().astype(str).unique())
         jobs += [Job("Avocado", "Total Volume", "region", r) for r in regions]
         jobs.append(Job("Avocado", "AveragePrice", "region", "TotalUS"))
+    # Kaggle datasets: the whole-file total, store totals, and 200 series
+    # drawn at random (seed 42, per dataset) from the finest level of the file.
+    if "Rossmann" in frames:
+        # Store is the finest level in Rossmann (no items), so the 200 random
+        # series are 200 of the 1,115 stores.
+        jobs.append(Job("Rossmann", "Sales", None, None))
+        stores = sorted(frames["Rossmann"]["Store"].unique(), key=int)
+        jobs += [Job("Rossmann", "Sales", "Store", s) for s in sorted(np.random.default_rng(SEED).choice(stores, N_RANDOM, replace=False), key=int)]
+    if "Favorita" in frames:
+        f = frames["Favorita"]
+        jobs.append(Job("Favorita", "sales", None, None))
+        jobs += [Job("Favorita", "sales", "store_nbr", s) for s in sorted(f["store_nbr"].unique(), key=int)]
+        combos = sorted(f["store_family"].unique())
+        jobs += [Job("Favorita", "sales", "store_family", c) for c in sorted(np.random.default_rng(SEED).choice(combos, N_RANDOM, replace=False))]
+    if "StoreItem" in frames:
+        f = frames["StoreItem"]
+        jobs.append(Job("StoreItem", "sales", None, None))
+        jobs += [Job("StoreItem", "sales", "store", s) for s in sorted(f["store"].unique(), key=int)]
+        combos = sorted(f["store_item"].unique())
+        jobs += [Job("StoreItem", "sales", "store_item", c) for c in sorted(np.random.default_rng(SEED).choice(combos, N_RANDOM, replace=False))]
     return jobs
 
 
-DATE_COL = {"DMart": "Date", "Walmart": "Date", "Avocado": "Date"}
+SEED = 42
+N_RANDOM = 200
+DATE_COL = {"DMart": "Date", "Walmart": "Date", "Avocado": "Date",
+            "Rossmann": "Date", "Favorita": "date", "StoreItem": "date"}
 
 
 def _run(job: Job, df: pd.DataFrame) -> dict:
     t0 = time.time()
-    sub = df if job.group_col is None else df[df[job.group_col].astype(str) == job.group_value]
+    sub = df if job.group_col is None else df[df[job.group_col].astype(str) == str(job.group_value)]
     series, report = preprocess(sub, date_col=DATE_COL[job.dataset], target_col=job.target)
     freq = report.get("inferred_frequency", "")
     tier = "weekly" if str(freq).startswith("W") else "daily"
@@ -158,6 +186,12 @@ def main() -> int:
     ap.add_argument("--dmart", type=Path)
     ap.add_argument("--walmart", type=Path)
     ap.add_argument("--avocado", type=Path)
+    ap.add_argument("--rossmann", type=Path, help="Kaggle rossmann-store-sales/train.csv")
+    ap.add_argument("--favorita", type=Path, help="Kaggle store-sales-time-series-forecasting/train.csv")
+    ap.add_argument("--storeitem", type=Path, help="Kaggle demand-forecasting-kernels-only/train.csv")
+    ap.add_argument("--shard", default="0/1",
+                    help="i/n: run only every n-th series starting at i (0-based), to split one run "
+                         "across machines. The series list is the same on every machine.")
     ap.add_argument("--out", type=Path, default=OUT_DIR / "series_results.jsonl")
     args = ap.parse_args()
     logging.basicConfig(level=logging.WARNING)
@@ -176,13 +210,32 @@ def main() -> int:
         d = frames["DMart"]
         d["Date"] = pd.to_datetime(d["Date"], format="%d-%m-%Y %H:%M").dt.strftime("%Y-%m-%d")
         print(f"DMart: {len(d):,} transactions over {d['Date'].nunique()} days, totalled per day", flush=True)
+    # Kaggle files: keep only the columns needed, with group keys as strings.
+    # Rossmann keeps closed days (Sales = 0) as they are in the file.
+    if args.rossmann:
+        d = pd.read_csv(args.rossmann, usecols=["Store", "Date", "Sales"], dtype={"Store": str})
+        frames["Rossmann"] = d
+        print(f"Loaded Rossmann: {len(d):,} rows, {d['Store'].nunique()} stores", flush=True)
+    if args.favorita:
+        d = pd.read_csv(args.favorita, usecols=["date", "store_nbr", "family", "sales"], dtype={"store_nbr": str})
+        d["store_family"] = d["store_nbr"] + " / " + d["family"]
+        frames["Favorita"] = d
+        print(f"Loaded Favorita: {len(d):,} rows, {d['store_family'].nunique()} store x family series", flush=True)
+    if args.storeitem:
+        d = pd.read_csv(args.storeitem, dtype={"store": str, "item": str})
+        d["store_item"] = d["store"] + " / " + d["item"]
+        frames["StoreItem"] = d
+        print(f"Loaded Store Item: {len(d):,} rows, {d['store_item'].nunique()} store x item series", flush=True)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     done = set()
     if args.out.exists():
         done = {json.loads(line)["key"] for line in args.out.read_text().splitlines() if line.strip()}
-    jobs = [j for j in _jobs(frames) if j.key not in done]
-    print(f"{len(done)} series already done, {len(jobs)} to run", flush=True)
+    shard, n_shards = (int(x) for x in args.shard.split("/"))
+    all_jobs = _jobs(frames)
+    jobs = [j for k, j in enumerate(all_jobs) if k % n_shards == shard and j.key not in done]
+    print(f"{len(all_jobs)} series in total; shard {shard}/{n_shards}: "
+          f"{len(done)} already done, {len(jobs)} to run", flush=True)
 
     for i, job in enumerate(jobs, 1):
         try:

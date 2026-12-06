@@ -1,5 +1,7 @@
-"""Summarise research/results/full_datasets/series_results.jsonl (written by
-full_dataset_benchmark.py) into results.md, summary.json and charts.
+"""Summarise research/results/full_datasets/*.jsonl (series_results.jsonl for
+DMart, Walmart and Avocado; kaggle_*.jsonl for Rossmann, Favorita and Store
+Item, all written by full_dataset_benchmark.py) into results.md, summary.json
+and charts.
 
     ./venv/bin/python benchmarks/full_dataset_report.py
 """
@@ -24,8 +26,16 @@ IMG = DIR / "images"
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"  # validated all-pairs (dataviz palette)
 GRAY, INK, INK_2, GRID = "#9c9c9c", "#191919", "#666666", "#e5e5e5"
-DATASET_COLOR = {"DMart": BLUE, "Walmart": ORANGE, "Avocado": AQUA}
-MARKER = {"DMart": "o", "Walmart": "s", "Avocado": "D"}
+# Only three hues pass the all-pairs check, so colour shows the kind of series
+# (whole-file / store / region totals vs single item or family) and the row
+# label or marker shows the dataset.
+AGG, ITEM = BLUE, ORANGE
+MARKER = {"DMart": "o", "Walmart": "s", "Avocado": "D", "Rossmann": "^", "Favorita": "v", "StoreItem": "P"}
+ITEM_LEVEL = {"store_family", "store_item"}
+
+
+def kind_color(r):
+    return ITEM if r.get("group_col") in ITEM_LEVEL else AGG
 
 MODEL_LABEL = {
     "Ensemble": "Ensemble (top 3)", "ExponentialSmoothing": "Exp. smoothing", "HoltWinters": "Holt-Winters",
@@ -52,7 +62,18 @@ def group_name(r):
         return f"DMart · {'quantity' if r['target'] == 'Quantity' else 'revenue'}"
     if r["dataset"] == "Avocado":
         return "Avocado · average price" if r["target"] == "AveragePrice" else "Avocado · volume"
+    if r["dataset"] == "Rossmann":
+        return "Rossmann · total + stores"
+    if r["dataset"] == "Favorita":
+        return "Favorita · store × family" if r["group_col"] == "store_family" else "Favorita · total + stores"
+    if r["dataset"] == "StoreItem":
+        return "Store Item · store × item" if r["group_col"] == "store_item" else "Store Item · total + stores"
     return "Walmart · weekly sales"
+
+
+ORDER = ["DMart · quantity", "DMart · revenue", "Walmart · weekly sales", "Avocado · volume", "Avocado · average price",
+         "Rossmann · total + stores", "Favorita · total + stores", "Favorita · store × family",
+         "Store Item · total + stores", "Store Item · store × item"]
 
 
 def series_name(r):
@@ -101,11 +122,11 @@ def chart_distribution(groups):
     rng = np.random.default_rng(0)
     for i, g in enumerate(names):
         rows = groups[g]
-        ds = rows[0]["dataset"]
+        ds, col = rows[0]["dataset"], kind_color(rows[-1])
         vals = np.array([r["selected_heldout_mase"] for r in rows])
         jitter = rng.uniform(-0.18, 0.18, len(vals)) if len(vals) > 1 else np.zeros(1)
-        ax.scatter(np.clip(vals, 0, 3), i + jitter, s=26, color=DATASET_COLOR[ds], marker=MARKER[ds],
-                   alpha=0.85, edgecolor="white", linewidth=0.8, zorder=3)
+        ax.scatter(np.clip(vals, 0, 3), i + jitter, s=26, color=col, marker=MARKER[ds],
+                   alpha=0.6 if len(vals) > 60 else 0.85, edgecolor="white", linewidth=0.8, zorder=3)
         med, sn = st.median(vals), st.median([r["seasonal_naive_heldout_mase"] for r in rows])
         ax.plot([med, med], [i - 0.32, i + 0.32], color=INK, lw=2, zorder=4)
         ax.plot([sn, sn], [i - 0.32, i + 0.32], color=INK_2, lw=1.4, ls=(0, (2, 2)), zorder=4)
@@ -117,12 +138,13 @@ def chart_distribution(groups):
     ax.set_xlabel("Held-out MASE of the model DemandSense selected (lower is better; values above 3 shown at 3)")
     ax.grid(axis="x", color=GRID, lw=0.8, zorder=0)
     ax.tick_params(axis="y", length=0)
-    ax.legend([plt.Line2D([], [], color=INK, lw=2), plt.Line2D([], [], color=INK_2, lw=1.4, ls=(0, (2, 2)))],
-              ["Median, selected model", "Median, seasonal naive"], loc="lower right", frameon=False, fontsize=8.5)
+    ax.legend([plt.Line2D([], [], color=INK, lw=2), plt.Line2D([], [], color=INK_2, lw=1.4, ls=(0, (2, 2))),
+               plt.Line2D([], [], color=AGG, marker="o", lw=0), plt.Line2D([], [], color=ITEM, marker="o", lw=0)],
+              ["Median, selected model", "Median, seasonal naive", "Total / store / region / category", "Single item or family in a store"],
+              loc="upper center", bbox_to_anchor=(0.5, -0.09 - 0.25 / len(names)), ncol=2, frameon=False, fontsize=8.5)
     ax.set_title("Every series, scored on held-out data the models never saw", pad=10)
-    _note(fig, "Each dot is one series (a store, region, category or the dataset total). "
-               "Test window: last 30 days (daily) or 13 weeks (weekly).")
-    fig.subplots_adjust(bottom=0.12 + 0.3 / len(names), right=0.78)
+    _note(fig, "Each dot is one series. Test window: last 30 days (daily) or 13 weeks (weekly).")
+    fig.subplots_adjust(bottom=0.2 + 0.3 / len(names), right=0.78)
     _save(fig, "fig1_heldout_mase_by_dataset.png")
 
 
@@ -130,13 +152,14 @@ def chart_vs_naive(rows):
     fig, ax = plt.subplots(figsize=(6.6, 6.2))
     lim = 3.0
     ax.plot([0, lim], [0, lim], color=INK_2, lw=1, ls=(0, (4, 3)), zorder=1)
-    for ds in ("DMart", "Walmart", "Avocado"):
-        pts = [(r["seasonal_naive_heldout_mase"], r["selected_heldout_mase"]) for r in rows if r["dataset"] == ds]
+    for name, col, item in (("Total / store / region / category", AGG, False), ("Single item or family in a store", ITEM, True)):
+        pts = [(r["seasonal_naive_heldout_mase"], r["selected_heldout_mase"]) for r in rows
+               if (r.get("group_col") in ITEM_LEVEL) == item]
         if not pts:
             continue
         x, y = zip(*pts)
-        ax.scatter(np.clip(x, 0, lim), np.clip(y, 0, lim), s=34, color=DATASET_COLOR[ds], marker=MARKER[ds],
-                   edgecolor="white", linewidth=0.9, label=ds, zorder=3)
+        ax.scatter(np.clip(x, 0, lim), np.clip(y, 0, lim), s=22, color=col, alpha=0.65,
+                   edgecolor="white", linewidth=0.6, label=f"{name} ({len(pts)})", zorder=3)
     ax.set_xlim(0, lim)
     ax.set_ylim(0, lim)
     ax.set_aspect("equal")
@@ -178,15 +201,15 @@ def fmt(x, d=3):
 
 
 def main():
-    rows_all = [json.loads(l) for l in (DIR / "series_results.jsonl").read_text().splitlines() if l.strip()]
+    files = [DIR / "series_results.jsonl"] + sorted(DIR.glob("kaggle_*.jsonl"))
+    rows_all = [json.loads(l) for f in files if f.exists() for l in f.read_text().splitlines() if l.strip()]
     errors = [r for r in rows_all if "error" in r or r.get("selected_heldout_mase") is None]
     rows = [r for r in rows_all if r not in errors]
 
     groups = defaultdict(list)
     for r in rows:
         groups[group_name(r)].append(r)
-    order = ["DMart · quantity", "DMart · revenue", "Walmart · weekly sales", "Avocado · volume", "Avocado · average price"]
-    groups = {g: groups[g] for g in order if g in groups}
+    groups = {g: groups[g] for g in ORDER if g in groups}
 
     model_vals = defaultdict(list)
     oracle_c, sel_c = Counter(r["oracle_model"] for r in rows), Counter(r["selected_model"] for r in rows)
@@ -200,6 +223,10 @@ def main():
     summary = {
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "overall": summarise(rows),
+        "by_source": {k: summarise(v) for k, v in (
+            ("DMart, Walmart, Avocado", [r for r in rows if r["dataset"] in ("DMart", "Walmart", "Avocado")]),
+            ("Kaggle: Rossmann, Favorita, Store Item", [r for r in rows if r["dataset"] in ("Rossmann", "Favorita", "StoreItem")]),
+        ) if v},
         "by_dataset": {g: summarise(v) for g, v in groups.items()},
         "by_model": model_stats,
         "errors": [{"key": e["key"], "error": e.get("error")} for e in errors],
@@ -212,16 +239,27 @@ def main():
 
     o = summary["overall"]
     L = [
-        "# DemandSense on the full DMart, Walmart and Avocado datasets",
+        "# DemandSense on six full retail datasets",
         "",
         f"Generated {summary['generated_utc']} by `backend/benchmarks/full_dataset_report.py` from "
-        "`series_results.jsonl` (written by `full_dataset_benchmark.py`). Do not edit by hand.",
+        "`series_results.jsonl` and `kaggle_*.jsonl` (written by `full_dataset_benchmark.py`). Do not edit by hand.",
         "",
         "## What was run",
         "",
         "- **Every row of every file.** DMart: 1,000,000 POS transactions. Walmart: 6,435 rows (45 stores × 143 weeks). "
         "Avocado: 18,249 rows (54 regions × 2 types × 169 weeks).",
-        "- **Every series.** DMart: the whole-store total and each of the 5 product categories, for quantity and for "
+        "- **Three large Kaggle retail datasets, every row loaded.** "
+        "[Rossmann Store Sales](https://www.kaggle.com/competitions/rossmann-store-sales): 1,017,209 rows, 1,115 German "
+        "drugstores × 942 days (2013-01-01 to 2015-07-31). "
+        "[Store Sales – Favorita](https://www.kaggle.com/competitions/store-sales-time-series-forecasting): 3,000,888 rows, "
+        "54 Ecuadorian stores × 33 product families × 1,684 days (2013–2017). "
+        "[Store Item Demand](https://www.kaggle.com/competitions/demand-forecasting-kernels-only): 913,000 rows, 10 stores × "
+        "50 items × 1,826 days (2013–2017).",
+        "- **Kaggle series.** For each dataset: the whole-file total, every store total (Favorita 54, Store Item 10), and "
+        "200 series drawn at random with a fixed seed (42) from the finest level: Favorita store × family, Store Item "
+        "store × item. Rossmann has no items, so its 200 random series are 200 of the 1,115 stores. Rossmann's closed "
+        "days are kept as zero sales, as they are in the file.",
+        "- **Every series of the first three.** DMart: the whole-store total and each of the 5 product categories, for quantity and for "
         "revenue. Walmart: the all-store total and each of the 45 stores. Avocado: total volume for each of the 54 regions "
         "(including TotalUS), and the TotalUS average price.",
         "- **The app's own pipeline.** Each series goes through `preprocess()`, then all 15 models plus the ensemble are "
@@ -244,6 +282,14 @@ def main():
         f"- DemandSense picked the model that turned out best on the test window in {o['picked_best_possible']} of "
         f"{o['series']} series.",
         f"- Median time per series (all 16 models, backtest included): {o['median_seconds']:.0f} s.",
+        "",
+        "| Source | Series | Median MASE, selected | Median, seasonal naive | Median, best in hindsight | Beats seasonal naive |",
+        "|---|---|---|---|---|---|",
+    ]
+    for k, s in summary["by_source"].items():
+        L.append(f"| {k} | {s['series']} | {fmt(s['median_selected'])} | {fmt(s['median_seasonal_naive'])} | "
+                 f"{fmt(s['median_oracle'])} | {s['beats_seasonal_naive']} of {s['series']} ({100 * s['beats_seasonal_naive'] / s['series']:.0f}%) |")
+    L += [
         "",
         "![Held-out MASE of every series, by dataset](images/fig1_heldout_mase_by_dataset.png)",
         "",
@@ -294,6 +340,10 @@ def main():
         "differently; the paper's M5 study uses many more series for statistical tests.",
         "- Walmart's 45 stores and Avocado's 54 regions overlap in what they measure (Avocado regions include states, "
         "multi-state regions and TotalUS), so series are not independent.",
+        "- The Kaggle random series are a sample (seed 42): 200 of 1,115 Rossmann stores, 200 of 1,782 Favorita "
+        "store × family series and 200 of 500 Store Item store × item series.",
+        "- Store Item Demand is widely believed to be synthetic (very regular trend and weekly pattern), so it tests "
+        "the pipeline more than real-world messiness.",
         "- DMart was totalled per day by the benchmark (see *What was run*); on the committed code the app does not do "
         "this yet.",
     ]

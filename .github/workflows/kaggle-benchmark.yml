@@ -1,0 +1,81 @@
+# Runs backend/benchmarks/full_dataset_benchmark.py on the three Kaggle retail
+# datasets (Rossmann, Favorita store sales, Store Item demand), split across
+# 20 machines. Each machine runs the same code on the full files and handles
+# every 20th series; the per-shard results are uploaded as artifacts and merged
+# with benchmarks/full_dataset_report.py.
+#
+# Needs a Kaggle API credential as a repository secret: either KAGGLE_API_TOKEN
+# (new-style token) or KAGGLE_USERNAME + KAGGLE_KEY (kaggle.json). The account
+# must have accepted each competition's rules. The data is downloaded at run
+# time and never committed (Kaggle competition rules forbid redistributing it).
+name: Kaggle benchmark
+
+# Started by a push that changes this file (manual dispatch only works for
+# workflows on the default branch), or by hand once it is merged.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/kaggle-benchmark.yml
+
+env:
+  SHARDS: 20  # must match the matrix below
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install forecasting dependencies
+        # The web server, LLM and vector-store packages are not used by the benchmark.
+        run: |
+          grep -vE '^(fastapi|uvicorn|google-genai|chromadb|python-multipart|openpyxl)' backend/requirements.txt > /tmp/req.txt
+          pip install -r /tmp/req.txt threadpoolctl kaggle matplotlib
+
+      - name: Download Kaggle data
+        env:
+          T: ${{ secrets.KAGGLE_API_TOKEN }}
+          U: ${{ secrets.KAGGLE_USERNAME }}
+          K: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ -n "$T" ]; then export KAGGLE_API_TOKEN="$T"; fi
+          if [ -n "$U" ]; then export KAGGLE_USERNAME="$U" KAGGLE_KEY="$K"; fi
+          for c in rossmann-store-sales store-sales-time-series-forecasting demand-forecasting-kernels-only; do
+            kaggle competitions download -c "$c" -p "$RUNNER_TEMP/data/$c"
+            unzip -q -o "$RUNNER_TEMP/data/$c/$c.zip" -d "$RUNNER_TEMP/data/$c"
+          done
+          ls -la "$RUNNER_TEMP"/data/*/train.csv
+
+      - name: Run shard ${{ matrix.shard }} of 20
+        working-directory: backend
+        run: |
+          D="$RUNNER_TEMP/data"
+          python benchmarks/full_dataset_benchmark.py \
+            --rossmann "$D/rossmann-store-sales/train.csv" \
+            --favorita "$D/store-sales-time-series-forecasting/train.csv" \
+            --storeitem "$D/demand-forecasting-kernels-only/train.csv" \
+            --shard "${{ matrix.shard }}/$SHARDS" \
+            --out "$RUNNER_TEMP/out/kaggle_shard_${{ matrix.shard }}.jsonl" \
+            2>&1 | grep -vE '^INFO:|Warning|warnings.warn'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kaggle-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
