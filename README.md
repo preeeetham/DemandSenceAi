@@ -240,9 +240,22 @@ Response (abridged):
     "row_count": 731, "original_row_count": 731, "training_window_truncated": false
   },
   "exog_features_used": ["Price", "Promo"],
+  "data_preparation": {
+    "warnings": [
+      "1 row(s) dated 2032-03-15 were excluded: they lie far outside the rest of the data (2024-01-01 – 2025-12-31), separated by a long gap; they look like test entries or typos."
+    ],
+    "steps": ["[1] Date column 'Date' parsed successfully.", "…"],
+    "inferred_frequency": "D",
+    "metric_kind": "flow",
+    "date_range": {"start": "2024-01-01", "end": "2025-12-31", "span_days": 730},
+    "original_rows": 732,
+    "final_rows": 731
+  },
   "group": null
 }
 ```
+
+`data_preparation` reports how the history was prepared before training. `warnings` lists every fault that was handled (typo dates excluded, spikes replaced, periods with no records counted as 0, records totalled per period, readings averaged), in plain language. It is empty when the file needed no corrections. `inferred_frequency` is a pandas offset alias (`D`, `W-SUN`, `MS`…). `metric_kind` is `flow` (amounts, totalled per period) or `level` (readings such as price or stock on hand, averaged). In a `target_cols` response, each entry under `targets` carries its own `data_preparation`. The app shows the warnings under **Data checks** on the Review step and in the dashboard's **Needs attention** panel.
 
 `all_models[].internal_cv` holds each model's own cross-validation metrics. They are **not** comparable across models and are not used for ranking.
 
@@ -306,6 +319,9 @@ python -m pytest -m slow           # trains real models (2 tests)
 | `benchmarks/data_health/fault_impact.py` | End-to-end forecast accuracy per fault, as handled vs correctly handled (~5 min) |
 | `benchmarks/data_health/seasonal_blind_spot.py` | Per-model December forecasts: why recent-window backtests miss seasonal events |
 | `benchmarks/selection_benchmark.py` | The model-selection study behind the paper |
+| `benchmarks/data_preparation_results.py` | Runs the `/forecast` data-preparation tests and saves each test's description, input, expected and actual output to `research/results/data_preparation/` |
+| `benchmarks/full_dataset_benchmark.py` | Runs the full pipeline on every series of DMart, Walmart and Avocado and on three Kaggle retail datasets (Rossmann, Favorita, Store Item), scoring each forecast on held-out data. `--shard i/n` splits a run across machines; `.github/workflows/kaggle-benchmark.yml` runs the Kaggle part on 20 GitHub Actions machines |
+| `benchmarks/full_dataset_report.py` | Turns those results into `research/results/full_datasets/results.md`, `summary.json` and charts |
 
 Frontend: `npm run build` in `frontend/`.
 

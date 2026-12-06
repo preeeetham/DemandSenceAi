@@ -1,0 +1,65 @@
+# DMart part of benchmark-v01.yml: v0.1 (5675f1c) on the 12 DMart series, one
+# per machine. Reads research/data/dmart_daily_by_category.csv, DMart's sales
+# totalled per day and category with customer names removed; it gives exactly
+# the same series as the raw POS file under both v0.1 and v0.2 (checked).
+name: Benchmark v0.1 (DMart)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/benchmark-v01-dmart.yml
+
+env:
+  SHARDS: 12  # must match the matrix below
+  V01_COMMIT: 5675f1c
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out v0.1 next to the benchmark
+        run: git worktree add --detach "$RUNNER_TEMP/v01" "$V01_COMMIT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install v0.1 dependencies (CPU-only PyTorch)
+        run: |
+          grep -vE '^(fastapi|uvicorn|google-genai|chromadb|python-multipart|openpyxl|torch)' "$RUNNER_TEMP/v01/backend/requirements.txt" > /tmp/req.txt
+          TORCH=$(grep -E '^torch==' "$RUNNER_TEMP/v01/backend/requirements.txt")
+          pip install "$TORCH" --index-url https://download.pytorch.org/whl/cpu || pip install "$TORCH"
+          pip install -r /tmp/req.txt threadpoolctl
+
+      - name: Run shard ${{ matrix.shard }} of 12 on v0.1
+        working-directory: backend
+        env:
+          DEMANDSENSE_CODE_ROOT: ${{ runner.temp }}/v01/backend
+          GEMINI_API_KEY: unused-by-benchmark
+        run: |
+          python benchmarks/full_dataset_benchmark.py \
+            --dmart-daily ../research/data/dmart_daily_by_category.csv \
+            --label v0.1 --isolate \
+            --shard "${{ matrix.shard }}/$SHARDS" \
+            --out "$RUNNER_TEMP/out/v01_dmart_shard_${{ matrix.shard }}.jsonl" \
+            2>&1 | grep -vE '^(INFO|DEBUG):|Warning|warnings.warn'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v01-dmart-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, FileSpreadsheet, Loader2, Play, Upload, X } from "lucide-react";
 import PageHeader, { PageBody } from "@/components/shell/PageHeader";
 import Stepper from "@/components/Stepper";
+import DataChecks from "@/components/DataChecks";
 import { Banner, Button, Chip, Facts, Field, Panel, PanelBody, PanelFooter, PanelHeader, Select, TextInput } from "@/components/ui";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -411,34 +412,37 @@ function ReviewStep({ onAdjust }) {
   const best = result.best_model;
   const ok = (result.all_models || []).filter((m) => m.status === "success").length;
   return (
-    <Panel>
-      <PanelBody className="flex flex-wrap items-start gap-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-soft">
-          <Check className="h-5 w-5 text-ok" strokeWidth={2.5} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink">Forecast complete</p>
-          <p className="mt-0.5 text-[13px] text-ink-3">
-            {ok} of {result.all_models?.length} models trained. {modelLabel(best?.best_model_name)} was selected
-            {isNum(best?.mase) ? ` with MASE ${best.mase.toFixed(3)}` : ""}. Run time {fmtSeconds((runMeta.finishedAt - runMeta.startedAt) / 1000)}.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="primary" icon={ArrowRight} onClick={() => navigate("dashboard")}>
-              Open dashboard
-            </Button>
-            <Button onClick={() => navigate("forecast")}>View forecast</Button>
-            <Button onClick={() => navigate("models")}>Compare models</Button>
-            <div className="mx-1 w-px self-stretch bg-line" />
-            <Button variant="ghost" onClick={onAdjust}>
-              Adjust and re-run
-            </Button>
-            <Button variant="ghost" onClick={clearDataset}>
-              Start with another file
-            </Button>
+    <div className="space-y-4">
+      <Panel>
+        <PanelBody className="flex flex-wrap items-start gap-4">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-soft">
+            <Check className="h-5 w-5 text-ok" strokeWidth={2.5} />
           </div>
-        </div>
-      </PanelBody>
-    </Panel>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-ink">Forecast complete</p>
+            <p className="mt-0.5 text-[13px] text-ink-3">
+              {ok} of {result.all_models?.length} models trained. {modelLabel(best?.best_model_name)} was selected
+              {isNum(best?.mase) ? ` with MASE ${best.mase.toFixed(3)}` : ""}. Run time {fmtSeconds((runMeta.finishedAt - runMeta.startedAt) / 1000)}.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="primary" icon={ArrowRight} onClick={() => navigate("dashboard")}>
+                Open dashboard
+              </Button>
+              <Button onClick={() => navigate("forecast")}>View forecast</Button>
+              <Button onClick={() => navigate("models")}>Compare models</Button>
+              <div className="mx-1 w-px self-stretch bg-line" />
+              <Button variant="ghost" onClick={onAdjust}>
+                Adjust and re-run
+              </Button>
+              <Button variant="ghost" onClick={clearDataset}>
+                Start with another file
+              </Button>
+            </div>
+          </div>
+        </PanelBody>
+      </Panel>
+      <DataChecks prep={result.data_preparation} />
+    </div>
   );
 }
 

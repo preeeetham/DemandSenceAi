@@ -1,0 +1,113 @@
+# Runs the full-dataset benchmark against DemandSense v0.1 (commit 5675f1c, the
+# last commit before the v0.2 rewrite): v0.1's own preprocess(), its 19 models
+# (7 deep-learning) and its select_best(), on the same series and the same
+# held-out windows as the v0.2 results in research/results/full_datasets/.
+#
+# The benchmark script and its scoring come from this commit; only the app code
+# under test comes from v0.1 (DEMANDSENSE_CODE_ROOT). Split into 60 pieces;
+# GitHub runs up to 20 at a time on a free account and starts the next piece
+# as soon as a machine is free.
+#
+# Data: the three Kaggle competitions, plus Walmart and Avocado from Kaggle
+# datasets, checked against fingerprints of the files the v0.2 results used.
+# Needs the KAGGLE_API_TOKEN secret (see kaggle-benchmark.yml).
+name: Benchmark v0.1
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/benchmark-v01.yml
+
+env:
+  SHARDS: 60  # must match the matrix below
+  V01_COMMIT: 5675f1c
+  WALMART_FP: 8c8c443c92cfafad
+  AVOCADO_FP: b4253c73ad7d5a8b
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+                40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out v0.1 next to the benchmark
+        run: git worktree add --detach "$RUNNER_TEMP/v01" "$V01_COMMIT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install v0.1 dependencies (CPU-only PyTorch)
+        run: |
+          grep -vE '^(fastapi|uvicorn|google-genai|chromadb|python-multipart|openpyxl|torch)' "$RUNNER_TEMP/v01/backend/requirements.txt" > /tmp/req.txt
+          TORCH=$(grep -E '^torch==' "$RUNNER_TEMP/v01/backend/requirements.txt")
+          pip install "$TORCH" --index-url https://download.pytorch.org/whl/cpu || pip install "$TORCH"
+          pip install -r /tmp/req.txt threadpoolctl six "kaggle>=1.7.4.5"
+
+      - name: Download data
+        env:
+          T: ${{ secrets.KAGGLE_API_TOKEN }}
+          U: ${{ secrets.KAGGLE_USERNAME }}
+          K: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ -n "$T" ]; then export KAGGLE_API_TOKEN="$T"; fi
+          if [ -n "$U" ]; then export KAGGLE_USERNAME="$U" KAGGLE_KEY="$K"; fi
+          D="$RUNNER_TEMP/data"
+          retry() { for i in 1 2 3; do "$@" && return 0; sleep 10; done; return 1; }
+          for c in rossmann-store-sales store-sales-time-series-forecasting demand-forecasting-kernels-only; do
+            retry kaggle competitions download -c "$c" -p "$D/$c"
+            unzip -q -o "$D/$c/$c.zip" -d "$D/$c"
+          done
+          # Walmart and Avocado: use them only if the data matches what the v0.2
+          # run used, so every machine builds the same series list.
+          ARGS=""
+          if retry kaggle datasets download -d mikhail1681/walmart-sales -p "$D/walmart" --unzip; then
+            f=$(ls "$D"/walmart/*.csv | head -1)
+            fp=$(python -I backend/benchmarks/data_fingerprint.py walmart "$f" || true)
+            echo "Walmart fingerprint $fp (expected $WALMART_FP)"
+            [ "$fp" = "$WALMART_FP" ] && ARGS="$ARGS --walmart $f"
+          fi
+          if retry kaggle datasets download -d neuromusic/avocado-prices -p "$D/avocado" --unzip; then
+            f=$(ls "$D"/avocado/*.csv | head -1)
+            fp=$(python -I backend/benchmarks/data_fingerprint.py avocado "$f" || true)
+            echo "Avocado fingerprint $fp (expected $AVOCADO_FP)"
+            [ "$fp" = "$AVOCADO_FP" ] && ARGS="$ARGS --avocado $f"
+          fi
+          echo "EXTRA_ARGS=$ARGS" >> "$GITHUB_ENV"
+          ls -la "$D"/*/train.csv
+
+      - name: Run shard ${{ matrix.shard }} of 60 on v0.1
+        working-directory: backend
+        env:
+          DEMANDSENSE_CODE_ROOT: ${{ runner.temp }}/v01/backend
+          GEMINI_API_KEY: unused-by-benchmark
+        run: |
+          D="$RUNNER_TEMP/data"
+          python benchmarks/full_dataset_benchmark.py $EXTRA_ARGS \
+            --rossmann "$D/rossmann-store-sales/train.csv" \
+            --favorita "$D/store-sales-time-series-forecasting/train.csv" \
+            --storeitem "$D/demand-forecasting-kernels-only/train.csv" \
+            --label v0.1 --isolate \
+            --shard "${{ matrix.shard }}/$SHARDS" \
+            --out "$RUNNER_TEMP/out/v01_shard_${{ matrix.shard }}.jsonl" \
+            2>&1 | grep -vE '^(INFO|DEBUG):|Warning|warnings.warn'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v01-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn

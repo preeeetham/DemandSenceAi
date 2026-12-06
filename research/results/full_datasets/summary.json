@@ -1,0 +1,275 @@
+{
+  "generated_utc": "2026-12-06T07:53:26Z",
+  "overall": {
+    "series": 780,
+    "rows_used": 6822686,
+    "median_selected": 0.7578791170204855,
+    "geomean_selected": 0.8438503385065262,
+    "median_seasonal_naive": 1.0239348709201335,
+    "median_oracle": 0.6571098295642531,
+    "median_selected_backtest": 0.7252501035701011,
+    "beats_seasonal_naive": 622,
+    "below_1": 526,
+    "picked_best_possible": 182,
+    "median_seconds": 65.19999999999999
+  },
+  "by_source": {
+    "DMart, Walmart, Avocado": {
+      "series": 113,
+      "rows_used": 2025022,
+      "median_selected": 0.7917009774000764,
+      "geomean_selected": 0.8499799234033262,
+      "median_seasonal_naive": 1.0160296395156885,
+      "median_oracle": 0.641833585796407,
+      "median_selected_backtest": 0.704005718724769,
+      "beats_seasonal_naive": 65,
+      "below_1": 77,
+      "picked_best_possible": 15,
+      "median_seconds": 4.3
+    },
+    "Kaggle: Rossmann, Favorita, Store Item": {
+      "series": 667,
+      "rows_used": 4797664,
+      "median_selected": 0.755658054242639,
+      "geomean_selected": 0.8427876190503291,
+      "median_seasonal_naive": 1.027364465899693,
+      "median_oracle": 0.6588671465051511,
+      "median_selected_backtest": 0.7286116612228307,
+      "beats_seasonal_naive": 557,
+      "below_1": 449,
+      "picked_best_possible": 167,
+      "median_seconds": 72.7
+    }
+  },
+  "by_dataset": {
+    "DMart \u00b7 quantity": {
+      "series": 6,
+      "rows_used": 1000000,
+      "median_selected": 0.7287455227424814,
+      "geomean_selected": 0.7658786872118791,
+      "median_seasonal_naive": 1.1299947095211194,
+      "median_oracle": 0.7160802612371354,
+      "median_selected_backtest": 0.7184851511786459,
+      "beats_seasonal_naive": 6,
+      "below_1": 6,
+      "picked_best_possible": 0,
+      "median_seconds": 14.7
+    },
+    "DMart \u00b7 revenue": {
+      "series": 6,
+      "rows_used": 1000000,
+      "median_selected": 0.7656794405741292,
+      "geomean_selected": 0.7947160963480571,
+      "median_seasonal_naive": 1.2163044296103789,
+      "median_oracle": 0.748057426181212,
+      "median_selected_backtest": 0.7661832580510097,
+      "beats_seasonal_naive": 6,
+      "below_1": 6,
+      "picked_best_possible": 0,
+      "median_seconds": 11.399999999999999
+    },
+    "Walmart \u00b7 weekly sales": {
+      "series": 46,
+      "rows_used": 6435,
+      "median_selected": 0.526688609606417,
+      "geomean_selected": 0.49752691097098817,
+      "median_seasonal_naive": 0.7252701878216934,
+      "median_oracle": 0.428186427946246,
+      "median_selected_backtest": 0.6806036688189838,
+      "beats_seasonal_naive": 40,
+      "below_1": 45,
+      "picked_best_possible": 13,
+      "median_seconds": 2.7
+    },
+    "Avocado \u00b7 volume": {
+      "series": 54,
+      "rows_used": 18249,
+      "median_selected": 1.4484756795580245,
+      "geomean_selected": 1.3809295480418409,
+      "median_seasonal_naive": 1.178040098054184,
+      "median_oracle": 0.7650190469977687,
+      "median_selected_backtest": 0.6769900064237742,
+      "beats_seasonal_naive": 12,
+      "below_1": 19,
+      "picked_best_possible": 2,
+      "median_seconds": 4.6
+    },
+    "Avocado \u00b7 average price": {
+      "series": 1,
+      "rows_used": 338,
+      "median_selected": 0.4944504402158477,
+      "geomean_selected": 0.4944504402158477,
+      "median_seasonal_naive": 0.727066174382278,
+      "median_oracle": 0.35017324623686447,
+      "median_selected_backtest": 0.9031130821197823,
+      "beats_seasonal_naive": 1,
+      "below_1": 1,
+      "picked_best_possible": 0,
+      "median_seconds": 6.8
+    },
+    "Rossmann \u00b7 total + stores": {
+      "series": 201,
+      "rows_used": 181776,
+      "median_selected": 0.500091892422213,
+      "geomean_selected": 0.5377656411023692,
+      "median_seasonal_naive": 0.7765731888314011,
+      "median_oracle": 0.37830267688019326,
+      "median_selected_backtest": 0.5899693132954882,
+      "beats_seasonal_naive": 184,
+      "below_1": 187,
+      "picked_best_possible": 19,
+      "median_seconds": 45.2
+    },
+    "Favorita \u00b7 total + stores": {
+      "series": 55,
+      "rows_used": 3000888,
+      "median_selected": 0.7672614107194312,
+      "geomean_selected": 0.891143426659211,
+      "median_seasonal_naive": 0.8393216748431931,
+      "median_oracle": 0.6659837634005391,
+      "median_selected_backtest": 0.7311795139158338,
+      "beats_seasonal_naive": 35,
+      "below_1": 39,
+      "picked_best_possible": 11,
+      "median_seconds": 77.1
+    },
+    "Favorita \u00b7 store \u00d7 family": {
+      "series": 200,
+      "rows_used": 336800,
+      "median_selected": 0.8796027021255297,
+      "geomean_selected": 1.0252628703832172,
+      "median_seasonal_naive": 1.0200830727185768,
+      "median_oracle": 0.7939277074622226,
+      "median_selected_backtest": 0.7968379708076967,
+      "beats_seasonal_naive": 139,
+      "below_1": 116,
+      "picked_best_possible": 47,
+      "median_seconds": 72.94999999999999
+    },
+    "Store Item \u00b7 total + stores": {
+      "series": 11,
+      "rows_used": 913000,
+      "median_selected": 1.5859335186528811,
+      "geomean_selected": 1.5850996728683304,
+      "median_seasonal_naive": 7.128768524106484,
+      "median_oracle": 1.0311624117390794,
+      "median_selected_backtest": 0.6991917183667188,
+      "beats_seasonal_naive": 11,
+      "below_1": 1,
+      "picked_best_possible": 5,
+      "median_seconds": 83.9
+    },
+    "Store Item \u00b7 store \u00d7 item": {
+      "series": 200,
+      "rows_used": 365200,
+      "median_selected": 0.9617972620414912,
+      "geomean_selected": 1.0534419478211896,
+      "median_seasonal_naive": 2.006610202721619,
+      "median_oracle": 0.7286791234915067,
+      "median_selected_backtest": 0.7765613856959559,
+      "beats_seasonal_naive": 188,
+      "below_1": 106,
+      "picked_best_possible": 85,
+      "median_seconds": 92.85
+    }
+  },
+  "by_model": {
+    "XGBoost": {
+      "median": 1.152926462876878,
+      "series": 780,
+      "oracle": 5,
+      "selected": 2
+    },
+    "Ensemble": {
+      "median": 0.8664982222529583,
+      "series": 780,
+      "oracle": 40,
+      "selected": 240
+    },
+    "Theta": {
+      "median": 0.9323388158696482,
+      "series": 780,
+      "oracle": 48,
+      "selected": 34
+    },
+    "ARIMA": {
+      "median": 1.2254573003779186,
+      "series": 780,
+      "oracle": 27,
+      "selected": 28
+    },
+    "ExponentialSmoothing": {
+      "median": 1.2736685097145393,
+      "series": 780,
+      "oracle": 4,
+      "selected": 6
+    },
+    "SARIMAX": {
+      "median": 0.8867943556395891,
+      "series": 780,
+      "oracle": 72,
+      "selected": 32
+    },
+    "HoltWinters": {
+      "median": 0.945031351160623,
+      "series": 780,
+      "oracle": 34,
+      "selected": 32
+    },
+    "SARIMA": {
+      "median": 0.8798593876570993,
+      "series": 780,
+      "oracle": 102,
+      "selected": 59
+    },
+    "Prophet": {
+      "median": 0.7506867259162253,
+      "series": 780,
+      "oracle": 238,
+      "selected": 279
+    },
+    "MSTL": {
+      "median": 0.8960556506476625,
+      "series": 780,
+      "oracle": 125,
+      "selected": 8
+    },
+    "SVM": {
+      "median": 1.227919922507969,
+      "series": 780,
+      "oracle": 8,
+      "selected": 4
+    },
+    "RandomForest": {
+      "median": 1.1759957740406664,
+      "series": 780,
+      "oracle": 9,
+      "selected": 2
+    },
+    "MovingAverage": {
+      "median": 1.2305523191946799,
+      "series": 780,
+      "oracle": 11,
+      "selected": 4
+    },
+    "SeasonalNaive": {
+      "median": 1.0239348709201335,
+      "series": 780,
+      "oracle": 18,
+      "selected": 11
+    },
+    "CrostonSBA": {
+      "median": 1.234385469515788,
+      "series": 780,
+      "oracle": 7,
+      "selected": 7
+    },
+    "AutoETS": {
+      "median": 0.9615669754552651,
+      "series": 767,
+      "oracle": 32,
+      "selected": 32
+    }
+  },
+  "errors": []
+}
