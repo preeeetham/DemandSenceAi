@@ -1,22 +1,29 @@
-# DemandSense on the full DMart, Walmart and Avocado datasets
+# DemandSense on six full retail datasets
 
-Generated 2026-12-06T06:04:56Z by `backend/benchmarks/full_dataset_report.py` from `series_results.jsonl` (written by `full_dataset_benchmark.py`). Do not edit by hand.
+Generated 2026-12-06T06:22:26Z by `backend/benchmarks/full_dataset_report.py` from `series_results.jsonl` and `kaggle_*.jsonl` (written by `full_dataset_benchmark.py`). Do not edit by hand.
 
 ## What was run
 
 - **Every row of every file.** DMart: 1,000,000 POS transactions. Walmart: 6,435 rows (45 stores × 143 weeks). Avocado: 18,249 rows (54 regions × 2 types × 169 weeks).
-- **Every series.** DMart: the whole-store total and each of the 5 product categories, for quantity and for revenue. Walmart: the all-store total and each of the 45 stores. Avocado: total volume for each of the 54 regions (including TotalUS), and the TotalUS average price.
+- **Three large Kaggle retail datasets, every row loaded.** [Rossmann Store Sales](https://www.kaggle.com/competitions/rossmann-store-sales): 1,017,209 rows, 1,115 German drugstores × 942 days (2013-01-01 to 2015-07-31). [Store Sales – Favorita](https://www.kaggle.com/competitions/store-sales-time-series-forecasting): 3,000,888 rows, 54 Ecuadorian stores × 33 product families × 1,684 days (2013–2017). [Store Item Demand](https://www.kaggle.com/competitions/demand-forecasting-kernels-only): 913,000 rows, 10 stores × 50 items × 1,826 days (2013–2017).
+- **Kaggle series.** For each dataset: the whole-file total, every store total (Favorita 54, Store Item 10), and 200 series drawn at random with a fixed seed (42) from the finest level: Favorita store × family, Store Item store × item. Rossmann has no items, so its 200 random series are 200 of the 1,115 stores. Rossmann's closed days are kept as zero sales, as they are in the file.
+- **Every series of the first three.** DMart: the whole-store total and each of the 5 product categories, for quantity and for revenue. Walmart: the all-store total and each of the 45 stores. Avocado: total volume for each of the 54 regions (including TotalUS), and the TotalUS average price.
 - **The app's own pipeline.** Each series goes through `preprocess()`, then all 15 models plus the ensemble are trained and ranked on the app's backtest, and `select_best()` picks one, as `POST /forecast` does.
 - **A real test.** The last 30 days (daily data) or 13 weeks (weekly data) were held back before training and used only for scoring. MASE below 1 means better than the in-sample seasonal-naive error; the seasonal-naive *model* is also scored on the same held-out window as a baseline.
 - **DMart dates.** DMart has minute timestamps. The committed preprocessing would model it minute by minute, and the models would see only the last 2,000 minutes (about 33 hours). The benchmark totals DMart per calendar day instead (740 days), which is what the pending `resolve_frequency()` fix does.
 
 ## Headline
 
-- **113 series** forecast and scored on held-out data.
-- The selected model beat the seasonal-naive forecast on **65 of 113** series (58%).
-- Median held-out MASE: **0.792** for the selected model, against 1.016 for seasonal naive and 0.642 for the best model in hindsight (unachievable floor).
-- DemandSense picked the model that turned out best on the test window in 15 of 113 series.
+- **114 series** forecast and scored on held-out data.
+- The selected model beat the seasonal-naive forecast on **66 of 114** series (58%).
+- Median held-out MASE: **0.788** for the selected model, against 1.009 for seasonal naive and 0.640 for the best model in hindsight (unachievable floor).
+- DemandSense picked the model that turned out best on the test window in 15 of 114 series.
 - Median time per series (all 16 models, backtest included): 4 s.
+
+| Source | Series | Median MASE, selected | Median, seasonal naive | Median, best in hindsight | Beats seasonal naive |
+|---|---|---|---|---|---|
+| DMart, Walmart, Avocado | 113 | 0.792 | 1.016 | 0.642 | 65 of 113 (58%) |
+| Kaggle: Rossmann, Favorita, Store Item | 1 | 0.483 | 0.771 | 0.322 | 1 of 1 (100%) |
 
 ![Held-out MASE of every series, by dataset](images/fig1_heldout_mase_by_dataset.png)
 
@@ -29,6 +36,7 @@ Generated 2026-12-06T06:04:56Z by `backend/benchmarks/full_dataset_report.py` fr
 | Walmart · weekly sales | 46 | 0.527 | 0.498 | 0.725 | 0.428 | 40 of 46 | 45 of 46 | 0.681 |
 | Avocado · volume | 54 | 1.448 | 1.381 | 1.178 | 0.765 | 12 of 54 | 19 of 54 | 0.677 |
 | Avocado · average price | 1 | 0.494 | 0.494 | 0.727 | 0.350 | 1 of 1 | 1 of 1 | 0.903 |
+| Rossmann · total + stores | 1 | 0.483 | 0.483 | 0.771 | 0.322 | 1 of 1 | 1 of 1 | 0.611 |
 
 The last column is the score the app shows (its backtest inside the training data). Comparing it with the held-out median shows how much the in-app score flatters the real accuracy.
 
@@ -38,22 +46,22 @@ The last column is the score the app shows (its backtest inside the training dat
 
 | Model | Median held-out MASE | Best in hindsight on | Selected on | Series trained |
 |---|---|---|---|---|
-| Theta | 0.741 | 32 | 10 | 113 |
-| SARIMAX | 0.803 | 1 | 0 | 113 |
-| SARIMA | 0.803 | 5 | 1 | 113 |
-| Ensemble (top 3) | 0.822 | 13 | 50 | 113 |
-| Holt-Winters | 0.831 | 12 | 3 | 113 |
-| AutoETS | 0.844 | 5 | 6 | 113 |
-| MSTL | 0.860 | 11 | 2 | 113 |
-| Prophet | 0.891 | 10 | 9 | 113 |
-| Random forest | 0.992 | 4 | 2 | 113 |
-| Seasonal naive | 1.016 | 1 | 7 | 113 |
-| XGBoost | 1.021 | 2 | 2 | 113 |
-| SVM | 1.036 | 3 | 2 | 113 |
-| Exp. smoothing | 1.228 | 1 | 0 | 113 |
-| Croston (SBA) | 1.272 | 3 | 7 | 113 |
-| ARIMA | 1.274 | 6 | 10 | 113 |
-| Moving average | 1.302 | 4 | 2 | 113 |
+| Theta | 0.739 | 32 | 10 | 114 |
+| SARIMAX | 0.799 | 1 | 0 | 114 |
+| SARIMA | 0.799 | 6 | 1 | 114 |
+| Ensemble (top 3) | 0.802 | 13 | 50 | 114 |
+| Holt-Winters | 0.829 | 12 | 3 | 114 |
+| AutoETS | 0.852 | 5 | 6 | 114 |
+| MSTL | 0.858 | 11 | 2 | 114 |
+| Prophet | 0.885 | 10 | 10 | 114 |
+| Random forest | 0.997 | 4 | 2 | 114 |
+| Seasonal naive | 1.009 | 1 | 7 | 114 |
+| XGBoost | 1.021 | 2 | 2 | 114 |
+| SVM | 1.039 | 3 | 2 | 114 |
+| Exp. smoothing | 1.226 | 1 | 0 | 114 |
+| Croston (SBA) | 1.267 | 3 | 7 | 114 |
+| ARIMA | 1.272 | 6 | 10 | 114 |
+| Moving average | 1.296 | 4 | 2 | 114 |
 
 ![Model leaderboard](images/fig3_model_leaderboard.png)
 
@@ -174,9 +182,12 @@ The last column is the score the app shows (its backtest inside the training dat
 | Avocado · volume | region West | 338 | 169 | 2017-12-31 – 2018-03-25 | Ensemble (top 3) | 0.453 | 0.649 | Ensemble (top 3) (0.453) | 1.055 | 5 |
 | Avocado · volume | region WestTexNewMexico | 335 | 169 | 2017-12-31 – 2018-03-25 | Ensemble (top 3) | 0.686 | 0.785 | Holt-Winters (0.517) | 0.860 | 5 |
 | Avocado · average price | region TotalUS | 338 | 169 | 2017-12-31 – 2018-03-25 | MSTL | 0.494 | 0.727 | Moving average (0.350) | 0.903 | 7 |
+| Rossmann · total + stores | All rows (total) | 1,017,209 | 942 | 2015-07-02 – 2015-07-31 | Prophet | 0.483 | 0.771 | SARIMA (0.322) | 0.611 | 36 |
 
 ## Caveats
 
 - One held-out window per series (the most recent 30 days or 13 weeks). A different window could rank models differently; the paper's M5 study uses many more series for statistical tests.
 - Walmart's 45 stores and Avocado's 54 regions overlap in what they measure (Avocado regions include states, multi-state regions and TotalUS), so series are not independent.
+- The Kaggle random series are a sample (seed 42): 200 of 1,115 Rossmann stores, 200 of 1,782 Favorita store × family series and 200 of 500 Store Item store × item series.
+- Store Item Demand is widely believed to be synthetic (very regular trend and weekly pattern), so it tests the pipeline more than real-world messiness.
 - DMart was totalled per day by the benchmark (see *What was run*); on the committed code the app does not do this yet.

@@ -1,17 +1,45 @@
 {
-  "generated_utc": "2026-12-06T06:04:56Z",
+  "generated_utc": "2026-12-06T06:22:26Z",
   "overall": {
-    "series": 113,
+    "series": 114,
     "rows_used": 2025022,
-    "median_selected": 0.7917009774000764,
-    "geomean_selected": 0.8499799234033262,
-    "median_seasonal_naive": 1.0160296395156885,
-    "median_oracle": 0.641833585796407,
-    "median_selected_backtest": 0.704005718724769,
-    "beats_seasonal_naive": 65,
-    "below_1": 77,
+    "median_selected": 0.7881601675274894,
+    "geomean_selected": 0.84577187633358,
+    "median_seasonal_naive": 1.008556300025373,
+    "median_oracle": 0.6397513020215515,
+    "median_selected_backtest": 0.6985291465671452,
+    "beats_seasonal_naive": 66,
+    "below_1": 78,
     "picked_best_possible": 15,
-    "median_seconds": 4.3
+    "median_seconds": 4.35
+  },
+  "by_source": {
+    "DMart, Walmart, Avocado": {
+      "series": 113,
+      "rows_used": 2025022,
+      "median_selected": 0.7917009774000764,
+      "geomean_selected": 0.8499799234033262,
+      "median_seasonal_naive": 1.0160296395156885,
+      "median_oracle": 0.641833585796407,
+      "median_selected_backtest": 0.704005718724769,
+      "beats_seasonal_naive": 65,
+      "below_1": 77,
+      "picked_best_possible": 15,
+      "median_seconds": 4.3
+    },
+    "Kaggle: Rossmann, Favorita, Store Item": {
+      "series": 1,
+      "rows_used": 1017209,
+      "median_selected": 0.48271399117386676,
+      "geomean_selected": 0.48271399117386676,
+      "median_seasonal_naive": 0.7709827610128746,
+      "median_oracle": 0.3217268186574191,
+      "median_selected_backtest": 0.6105555527716758,
+      "beats_seasonal_naive": 1,
+      "below_1": 1,
+      "picked_best_possible": 0,
+      "median_seconds": 36.2
+    }
   },
   "by_dataset": {
     "DMart \u00b7 quantity": {
@@ -78,102 +106,115 @@
       "below_1": 1,
       "picked_best_possible": 0,
       "median_seconds": 6.8
+    },
+    "Rossmann \u00b7 total + stores": {
+      "series": 1,
+      "rows_used": 1017209,
+      "median_selected": 0.48271399117386676,
+      "geomean_selected": 0.48271399117386676,
+      "median_seasonal_naive": 0.7709827610128746,
+      "median_oracle": 0.3217268186574191,
+      "median_selected_backtest": 0.6105555527716758,
+      "beats_seasonal_naive": 1,
+      "below_1": 1,
+      "picked_best_possible": 0,
+      "median_seconds": 36.2
     }
   },
   "by_model": {
     "XGBoost": {
-      "median": 1.0207723259464845,
-      "series": 113,
+      "median": 1.021362933184585,
+      "series": 114,
       "oracle": 2,
       "selected": 2
     },
     "Ensemble": {
-      "median": 0.822409795514003,
-      "series": 113,
+      "median": 0.8018725201714286,
+      "series": 114,
       "oracle": 13,
       "selected": 50
     },
     "Theta": {
-      "median": 0.7409469694681233,
-      "series": 113,
+      "median": 0.7392771800900422,
+      "series": 114,
       "oracle": 32,
       "selected": 10
     },
     "ARIMA": {
-      "median": 1.2743717722332506,
-      "series": 113,
+      "median": 1.2717671930348888,
+      "series": 114,
       "oracle": 6,
       "selected": 10
     },
     "ExponentialSmoothing": {
-      "median": 1.2282752490768445,
-      "series": 113,
+      "median": 1.2263800680761596,
+      "series": 114,
       "oracle": 1,
       "selected": 0
     },
     "SARIMAX": {
-      "median": 0.8029350346522806,
-      "series": 113,
+      "median": 0.7989690812659225,
+      "series": 114,
       "oracle": 1,
       "selected": 0
     },
     "HoltWinters": {
-      "median": 0.8306100568396861,
-      "series": 113,
+      "median": 0.8291514109836791,
+      "series": 114,
       "oracle": 12,
       "selected": 3
     },
     "SARIMA": {
-      "median": 0.8029350346522806,
-      "series": 113,
-      "oracle": 5,
+      "median": 0.7989690812659225,
+      "series": 114,
+      "oracle": 6,
       "selected": 1
     },
     "Prophet": {
-      "median": 0.8905762059202451,
-      "series": 113,
+      "median": 0.8846841424900032,
+      "series": 114,
       "oracle": 10,
-      "selected": 9
+      "selected": 10
     },
     "MSTL": {
-      "median": 0.8598209261385759,
-      "series": 113,
+      "median": 0.8582005887325497,
+      "series": 114,
       "oracle": 11,
       "selected": 2
     },
     "SVM": {
-      "median": 1.0355762516982085,
-      "series": 113,
+      "median": 1.0391034063976226,
+      "series": 114,
       "oracle": 3,
       "selected": 2
     },
     "RandomForest": {
-      "median": 0.9920466840001957,
-      "series": 113,
+      "median": 0.9970710462604073,
+      "series": 114,
       "oracle": 4,
       "selected": 2
     },
     "MovingAverage": {
-      "median": 1.3015164086752808,
-      "series": 113,
+      "median": 1.2961944970411334,
+      "series": 114,
       "oracle": 4,
       "selected": 2
     },
     "SeasonalNaive": {
-      "median": 1.0160296395156885,
-      "series": 113,
+      "median": 1.008556300025373,
+      "series": 114,
       "oracle": 1,
       "selected": 7
     },
     "CrostonSBA": {
-      "median": 1.272142673922862,
-      "series": 113,
+      "median": 1.267350941883155,
+      "series": 114,
       "oracle": 3,
       "selected": 7
     },
     "AutoETS": {
-      "median": 0.8438023239525312,
-      "series": 113,
+      "median": 0.8524235401161309,
+      "series": 114,
       "oracle": 5,
       "selected": 6
     }

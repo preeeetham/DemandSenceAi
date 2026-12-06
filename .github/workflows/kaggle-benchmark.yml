@@ -45,7 +45,7 @@ jobs:
         # The web server, LLM and vector-store packages are not used by the benchmark.
         run: |
           grep -vE '^(fastapi|uvicorn|google-genai|chromadb|python-multipart|openpyxl)' backend/requirements.txt > /tmp/req.txt
-          pip install -r /tmp/req.txt threadpoolctl kaggle matplotlib
+          pip install -r /tmp/req.txt threadpoolctl matplotlib six "kaggle>=1.7.4.5"
 
       - name: Download Kaggle data
         env:
