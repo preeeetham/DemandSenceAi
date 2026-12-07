@@ -95,6 +95,12 @@ export function attentionItems({ result, runMeta, products, report }) {
     items.push({ tone: "warn", title: "Data check", detail: w, route: "new", action: "Review data" });
   }
 
+  // Corrections the backend made while preparing the history (typo dates
+  // excluded, spikes replaced, empty periods counted as 0…).
+  for (const w of result.data_preparation?.warnings || []) {
+    items.push({ tone: "warn", title: "Data check: history corrected", detail: w });
+  }
+
   const info = result.model_run_info;
   if (info?.training_window_truncated) {
     items.push({
