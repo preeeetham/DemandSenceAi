@@ -11,6 +11,9 @@
 # Data: the three Kaggle competitions, plus Walmart and Avocado from Kaggle
 # datasets, checked against fingerprints of the files the v0.2 results used.
 # Needs the KAGGLE_API_TOKEN secret (see kaggle-benchmark.yml).
+#
+# Scored against the same ground truth as v0.2 (this commit's preprocess, which
+# does not cap outliers), not v0.1's own outlier-capped copy of the series.
 name: Benchmark v0.1
 
 on:

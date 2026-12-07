@@ -56,6 +56,23 @@ from services.best_model import select_best  # noqa: E402
 from services.model_runner import run_all_models  # noqa: E402
 from services.preprocessor import preprocess  # noqa: E402
 
+# Ground truth for scoring. Each version prepares its own training data, but
+# every version is scored against the same held-out values and the same MASE
+# scale: the series as this checkout's preprocess() builds it (dates parsed,
+# rows totalled per period — averaged for prices — and no outlier capping).
+# v0.1's preprocess() caps outliers (IQR x 2.5) on the whole series and sums
+# AveragePrice across regions; scoring it against its own prepared series would
+# move the test values and the MASE scale with it.
+if CODE_ROOT == BACKEND.resolve():
+    reference_preprocess = preprocess
+else:
+    import importlib.util  # noqa: E402
+
+    _spec = importlib.util.spec_from_file_location("reference_preprocessor", BACKEND / "services" / "preprocessor.py")
+    _ref = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_ref)
+    reference_preprocess = _ref.preprocess
+
 
 # ── Scoring (copied from benchmarks/selection_benchmark.py and v0.2's
 #    model_runner._season_for_mase, so it does not depend on the version under test)
@@ -162,22 +179,30 @@ def _run(job: Job, sub: pd.DataFrame) -> dict:
     tier = "weekly" if str(freq).startswith("W") else "daily"
     h = HORIZON[tier]
     train, test = series.iloc[:-h], series.iloc[-h:]
+    if reference_preprocess is preprocess:
+        truth = series
+    else:
+        truth, _ = reference_preprocess(sub, date_col=DATE_COL[job.dataset], target_col=job.target)
+    if not truth.index.equals(series.index):
+        raise ValueError("version's prepared series has different dates from the reference")
+    true_train, true_test = truth.iloc[:-h], truth.iloc[-h:]
 
     results, info = run_all_models(train, forecast_horizon=h)
     for r in results:
         r.pop("backtest_forecasts", None)
     best = select_best(results, series=train)
 
-    m = _season_for_mase(train)
-    denom = seasonal_naive_mae(train.to_numpy(dtype=float), m)
-    actual = test.to_numpy(dtype=float)
-    per_model = []
+    m = _season_for_mase(true_train)
+    denom = seasonal_naive_mae(true_train.to_numpy(dtype=float), m)
+    actual = true_test.to_numpy(dtype=float)
+    per_model, forecasts = [], {}
     for r in results:
         fc = r.get("forecast")
         if r.get("status") != "success" or not fc or len(fc) < h:
             per_model.append({"model": r.get("model_name"), "status": r.get("status", "failed")})
             continue
         fc = np.asarray(fc[:h], dtype=float)
+        forecasts[r["model_name"]] = [float(x) for x in fc]
         per_model.append({
             "model": r["model_name"], "status": "success",
             "backtest_mase": r.get("mase"),
@@ -189,12 +214,13 @@ def _run(job: Job, sub: pd.DataFrame) -> dict:
     ok = [p for p in per_model if p["status"] == "success" and np.isfinite(p["heldout_mase"])]
     by_name = {p["model"]: p for p in ok}
     chosen = by_name.get(best.get("best_model_name"))
+    chosen_fc = forecasts.get(best.get("best_model_name"))
     oracle = min(ok, key=lambda p: p["heldout_mase"]) if ok else None
     snaive = by_name.get("SeasonalNaive")
     if snaive is None:
         # Versions without a SeasonalNaive model (v0.1): score the same baseline
         # directly — repeat the last season of the training data.
-        tr = train.to_numpy(dtype=float)
+        tr = true_train.to_numpy(dtype=float)
         base = np.resize(tr[-m:], h) if m > 1 else np.repeat(tr[-1], h)
         snaive = {"heldout_mase": mase(actual, base, denom)}
     return {
@@ -205,6 +231,12 @@ def _run(job: Job, sub: pd.DataFrame) -> dict:
         "train_start": str(train.index[0].date()), "train_end": str(train.index[-1].date()),
         "test_start": str(test.index[0].date()), "test_end": str(test.index[-1].date()),
         "warnings": report.get("warnings", []),
+        # Points where the version's own prepared series differs from the truth
+        # (e.g. outliers capped by v0.1); 0 for v0.2.
+        "train_points_altered": int((~np.isclose(train.to_numpy(float), true_train.to_numpy(float), rtol=1e-9, equal_nan=True)).sum()),
+        "test_points_altered": int((~np.isclose(test.to_numpy(float), true_test.to_numpy(float), rtol=1e-9, equal_nan=True)).sum()),
+        "actual": [float(x) for x in actual],
+        "selected_forecast": chosen_fc,
         "models_ok": len(ok), "models_total": len(per_model),
         "selected_model": best.get("best_model_name"),
         "selected_backtest_mase": chosen.get("backtest_mase") if chosen else None,

@@ -2,6 +2,9 @@
 # per machine. Reads research/data/dmart_daily_by_category.csv, DMart's sales
 # totalled per day and category with customer names removed; it gives exactly
 # the same series as the raw POS file under both v0.1 and v0.2 (checked).
+#
+# Scored against the same ground truth as v0.2 (this commit's preprocess, which
+# does not cap outliers), not v0.1's own outlier-capped copy of the series.
 name: Benchmark v0.1 (DMart)
 
 on:
